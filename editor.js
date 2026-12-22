@@ -104,13 +104,8 @@ $('title').oninput=e=>{d.title=e.target.value;update();if(sel==='results')inspec
 act('addload',()=>{d.cases.push(load(d.members));update();inputs();inspect()});act('model',()=>pick(d.plates[0]?.id||'S'));act('actions',()=>{$('dock').scrollIntoView({block:'center'});$('rows').querySelector('input')?.focus()});act('analysis',()=>pick('results'));act('go',()=>run('auto'));
 
 const labels=['Bolt shear · kN','Bolt tension · kN','Bolt ratio','Plate VM · MPa','Plate / yield','Weld eq. · MPa','Weld / yield','Weld normal · MPa','Weld normal / limit','Shank VM · MPa','Shank ratio'];
-const offline=!SERVICE, fmt=x=>Number(x.toPrecision(6)).toString();
-async function api(route,data=null,pdf=false){
- if(!SERVICE)throw Error('Account service is not connected.');
- const r=await fetch(SERVICE+route,{method:data?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined,credentials:'omit',redirect:'error',cache:'no-store'});
- if(r.status===401&&token){reqno++;token='';user='';job=null;study=null;library=[];clearTimeout(timer);account();render()}
- if(pdf&&r.ok)return await r.blob();let b=await r.json();if(!r.ok)throw Error(typeof b.detail==='string'?b.detail:'Request rejected. Check the model and inputs.');return b
-}
+const fmt=x=>Number(x.toPrecision(6)).toString();
+function validCases(cases,mode){return !(!Array.isArray(cases)||cases.length!==d.cases.length||!cases.every(c=>c.coverage==='none'&&[2,4,6,8,10].includes(c.governing)&&typeof c.within==='boolean'&&typeof c.adjustedOver==='boolean'&&[c.fe,c.estimate].every(a=>Array.isArray(a)&&a.length===11&&a.every(Number.isFinite))&&(mode!=='auto'?c.hand===null:c.hand.length===3&&c.hand.every(Number.isFinite))))}
 function resultPanel(){
  let body='<div class="heading">Results</div><div class="props">';
  if(study)$('info').textContent='Reference only. The model in the drawing is your draft.';
@@ -126,8 +121,20 @@ function resultPanel(){
   }else if(['queued','running'].includes(j.status))body+=btn('stop','Cancel this job');
   else body+=btn('basic','Retry basic')
  }
+ if(token){
+   body+=meta('Private queue')+'<p>Give this session ID to the operator for one 60-second submission slot.</p><code id="applicant">'+esc(visitorID)+'</code><p class="small">Save the draft locally before closing. Reports need this session, the exact draft and the job ID. Download before closing this tab or the 55-minute limit. Re-entering an email cannot restore access.</p>';
+   if(job&&!job.local)body+='<p>Job ID</p><code id="receipt">'+esc(job.id)+'</code>';
+   body+='<p><label for="recover">Open a completed report</label></p><input type="text" id="recover" maxlength="36" placeholder="Job ID"> '+btn('lookup','Open report');
+  }
  body+=meta('Private laptop files')+btn('importProof','Open local results')+'<p class="small">In one job folder, select request.json, result.json, timing.json and SteelCon.pdf together. Only load trusted files.</p>';
  $('inspect').innerHTML=body+band('Research only. No plastic redistribution, inverse SLS search, full assembly verification or engineering acceptance.')+'</div>';
+ if($('lookup'))act('lookup',async()=>{
+  valid();checkDraft(d);if(flags())throw Error(flags());
+  let id=$('recover').value.trim(),seq=reqno;
+  if(job&&['queued','running'].includes(job.status)&&job.id!==id)throw Error('Finish your current job first.');
+  const j=await receipt(id,false);if(seq!==reqno)return;
+  reqno++;clearTimeout(timer);study=null;job=j;pick('results');msg('Report verified for this draft.')
+ });
  act('importProof',localImport);for(let [id,mode] of [['basic','auto'],['fem','FEM'],['mf','Meshfree']])if($(id))act(id,()=>run(mode));
  if($('stop'))act('stop',async()=>{let j=job.id;let out=await api('/jobs/'+j+'/cancel',{});if(job?.id===j){job=out;inspect()}});
  if($('pdf'))act('pdf',async()=>{let j=job.id,doc=job.local||await api('/jobs/'+j+'/report',null,true);if(job?.id===j&&!job.local&&await sha256(await doc.arrayBuffer())!==job.checksum)throw Error('Report integrity mismatch');if(job?.id===j)download('SteelCon-'+j+'.pdf',doc,'application/pdf')})
@@ -150,14 +157,14 @@ function localImport(){
   let mode=j.payload.mode;
   if(!['auto','FEM','Meshfree'].includes(mode)||t.status!=='complete'||t.exit!==0||t.version!==laptopVersion||!Number.isFinite(t.peak)||!Number.isFinite(t.elapsed)||!/^[0-9a-f-]{36}$/.test(j.id))throw Error();
   if(canonical(j.payload)!==canonical({draft:d,mode})||j.hash!==await sha256(new TextEncoder().encode(canonical([laptopVersion,j.payload]))))throw Error();
-  if(!Array.isArray(res.cases)||res.cases.length!==d.cases.length||!res.cases.every(c=>c.coverage==='none'&&[2,4,6,8,10].includes(c.governing)&&typeof c.within==='boolean'&&typeof c.adjustedOver==='boolean'&&[c.fe,c.estimate].every(a=>Array.isArray(a)&&a.length===11&&a.every(Number.isFinite))&&(mode!=='auto'?c.hand===null:c.hand.length===3&&c.hand.every(Number.isFinite))))throw Error();
+  if(!validCases(res.cases,mode))throw Error();
   if(await sha256(await pdf.arrayBuffer())!==t.pdf||(await pdf.slice(0,5).text())!=='%PDF-')throw Error();
   if(r!==reqno)return;study=null;job={id:j.id,hash:j.hash,mode,status:'complete',stage:'Local files · integrity checked, source unverified',cases:res.cases,peak:t.peak,elapsed:t.elapsed,local:pdf};pick('results');msg('Local report loaded. No remote transfer.')
  }catch{msg('No import. Check exact draft, worker version and the four unmodified result files.')}};
  file.click()
 }
 function account(){
- $('signin').textContent=token?'Sign out':'Sign in';$('account').textContent=token?user:offline?'Local draft · account service offline':'Local draft · signed out';
+ $('signin').textContent=token?'End session':'Start session';$('account').textContent=token?user:'Local draft · no session';
  $('refs').innerHTML='<option value="">Reference studies</option><option value="local">Open private study file…</option>';
  let current=token;if(token)api('/studies').then(data=>{if(!token||token!==current)return;library=data;showStudies()}).catch(()=>{})
 }
@@ -166,24 +173,88 @@ function showStudies(){let r=$('refs');r.length=2;library.forEach((v,i)=>r.add(n
 $('refs').onchange=async e=>{let x=e.target.value;if(x==='local'){
  let f=document.createElement('input');f.type='file';f.accept='.json';f.onchange=async()=>{try{let file=f.files[0];if(file.size>50000||Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))).map(b=>b.toString(16).padStart(2,'0')).join('')!=='58cc0ebaf0754064ab6dadf5db9cf34f01f94f9c123c4c807417aeeeb592b485')throw Error();let a=JSON.parse(await file.text());if(!Array.isArray(a)||a.length>8||!a.every(x=>typeof x.title==='string'&&Array.isArray(x.runs)&&x.runs.every(r=>['FEM','Meshfree'].includes(r.method)&&Number.isFinite(r.demand))))throw Error();library=a;showStudies();msg('Private comparison data loaded locally. Choose a study.')}catch{msg('Use the separate reference-study JSON file.')}};e.target.value='';f.click()
  }else{study=x===''?null:library[Number(x)];pick('results')}};
-function login(){
- if(offline){dlg('Local editor',band('Email sign-in and remote jobs require the owner to connect the verification service. No credentials are collected in this build.')+'<p>Build and save your project here. On the authorised laptop, select the saved JSON with the private launcher, then use Results → Open local results.</p>');return}
- if(!/^https:\/\/[a-z0-9.-]+$/i.test(SERVICE))throw Error('Invalid verification host');
- let win=window.open(SERVICE+'/signin','_blank','width=500,height=630,popup');if(!win)throw Error('Allow the sign-in window to verify your email.');
- function receive(e){if(e.origin!==SERVICE||e.source!==win||e.data?.type!=='SC-verified'||typeof e.data.email!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(e.data.token))return;
-  cleanup();if(token)return;token=e.data.token;user=e.data.email;account();msg('Email verified. Commit to submit this draft.')}
- function cleanup(){removeEventListener('message',receive);clearTimeout(expiry)}
- let expiry=setTimeout(cleanup,11*60000);addEventListener('message',receive)
+
+const guestKey='steelcon-builder/visitor/v2',guestDuration=55*60*1000;
+const surveyPattern=/^[a-zA-Z0-9_+%-]+([.][a-zA-Z0-9_+%-]+)*@([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?[.])+[a-zA-Z]{2,63}$/;
+function startSession(v){
+ if(v.end<=Date.now()||v.end>Date.now()+guestDuration||!Number.isSafeInteger(v.end)||!/^[A-Za-z0-9_-]{20,64}$/.test(v.uid)||!/^[A-Za-z0-9._-]{100,4096}$/.test(v.key))throw Error('Session expired.');
+ visitorID=v.uid;token=v.key;user='Private session · this tab';account();
+ endSession=setTimeout(()=>{clearSession();msg('Session ended. Save your draft locally.')},v.end-Date.now())
 }
-act('signin',async()=>{if(!token)return login();if(job&&['queued','running'].includes(job.status))throw Error('Finish or cancel the current job before signing out.');try{await api('/auth/logout',{})}finally{token='';user='';library=[];job=study=null;reqno++;clearTimeout(timer);account();render();msg('Signed out. Local draft still open.')}});
+function restoreSession(){
+ try{const x=sessionStorage.getItem(guestKey);if(x)startSession(JSON.parse(x))}
+ catch{try{sessionStorage.removeItem(guestKey)}catch{}}
+}
+const authBase='https://identitytoolkit.googleapis.com/v1/accounts:';
+async function sessionAPI(action,body){
+ const r=await fetch(authBase+action+'?key='+encodeURIComponent(WEB_APP_KEY),{method:'POST',body:JSON.stringify(body),headers:{'Content-Type':'application/json'},credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(13000)});
+ if(!r.ok)throw Error(r.status===429?'Session limit reached. Retry later.':'Could not start the private session. Local editing is available.');
+ return r.json()
+}
+async function surveyRequest(path,key,body){
+ return fetch('https://firestore.googleapis.com/v1/'+dbName+path,{headers:{Authorization:'Bearer '+key,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,method:body?'POST':'GET',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)})
+}
+async function beginVisitor(email){
+ if(email!==null&&(email.length>128||!surveyPattern.test(email)))throw Error('Enter an email like name@example.org.');
+ const end=Date.now()+guestDuration;
+ const {localId:uid,idToken:key}=await sessionAPI('signUp',{returnSecureToken:true});
+ if(!/^[A-Za-z0-9_-]{20,64}$/.test(uid)||typeof key!=='string')throw Error('Session unavailable.');
+ const write=(name,obj,ts,pre={exists:false})=>({update:{name:dbName+'/'+name,fields:field(obj).mapValue.fields},currentDocument:pre,updateTransforms:ts.map(fieldPath=>({fieldPath,setToServerValue:'REQUEST_TIME'}))});
+ if(email===null)return {uid,key,end};
+ try{
+  for(let i=0;i<3;i++){
+   let a=await surveyRequest('/limit/survey',key);
+   if(!a.ok&&a.status!==404)throw Error('Survey temporarily unavailable. You can still edit locally.');
+   const old=a.ok?await a.json():null,period=old?.fields?.period?.timestampValue;
+   const roll=!old||Date.parse(a.headers.get('date')||new Date().toISOString())>=Date.parse(period)+86400000;
+   const count=roll?1:Number(old.fields.count.integerValue)+1;
+   if(count>150)throw Error('Daily survey limit reached. You can still edit locally.');
+   const limit=write('limit/survey',{count},roll?['period','stamp']:['stamp'],old?{updateTime:old.updateTime}:undefined);
+   if(!roll)limit.update.fields.period={timestampValue:period};
+   let ack=false;
+   try{
+    let receipt=await surveyRequest(':commit',key,{writes:[limit,write('survey/'+uid,{email},['stamp']),write('surveyExpiry/'+uid,{},['stamp'])]});
+    ack=receipt.ok;
+    if(receipt.status===429)throw Error('Quota reached.');
+   }catch{}
+   if(ack||(await surveyRequest('/surveyExpiry/'+uid,key)).ok)return {uid,key,end};
+  }
+  throw Error('Survey was not confirmed. Retry later or edit locally.')
+ }catch(e){sessionAPI('delete',{idToken:key}).catch(()=>{});throw e}
+}
+function login(){
+ dlg('Start a private session','<form id="visit"><label for="surveyMail">Survey email (optional)</label><input id="surveyMail" type="email" maxlength="128" autocomplete="off" placeholder="Email address"><p>Share an address only if you want it recorded for the SteelCon survey. Only the owner can read it. No password, verification email or marketing.</p><p class="small">Survey addresses are separate. The next worker cleanup after 7 days deletes them. An offline laptop delays deletion. Submitted models go to the operator’s laptop. Use non-sensitive data.</p><p class="small">This tab keeps your session for up to 55 minutes. An email cannot recover a session or unlock reports. Save a local draft and download reports before leaving.</p><button class="primary" type="button" id="skipVisit">Continue without email</button> <button type="submit" id="startVisit">Share email & continue</button> <button id="draftOnly" type="button">Edit locally</button></form>');
+ const mail=$('surveyMail'),button=$('startVisit'),form=$('visit');
+ mail.focus();$('draftOnly').onclick=close;
+ form.onsubmit=ev=>{ev.preventDefault();begin(true)};
+ $('skipVisit').onclick=()=>begin(false);
+ const begin=async optin=>{
+  if(button.disabled)return;
+  try{const email=optin?mail.value.trim():null;
+   if(optin&&!surveyPattern.test(email))throw Error('Enter a valid email address.');
+   button.disabled=true;$('skipVisit').disabled=true;button.textContent='Starting…';$('feedback').textContent='';$('draftOnly').disabled=true;
+   let v=await beginVisitor(email);
+   if(!form.isConnected||!$('modal').open||token)return;
+   let transient=false;try{sessionStorage.setItem(guestKey,JSON.stringify(v))}catch{transient=true}
+   startSession(v);mail.value='';close();pick('results');msg(transient?'Storage blocked. Keep this page open.':'Session ready. Laptop time requires owner approval.')
+  }catch(e){if(form.isConnected)$('feedback').textContent=e instanceof TypeError||e.name==='TimeoutError'?'Connection unavailable. You can keep editing locally.':e.message}
+  finally{button.disabled=false;button.textContent='Share email & continue';if(form.isConnected){$('skipVisit').disabled=false;$('draftOnly').disabled=false}}
+ }
+}
+act('signin',async()=>{if(!token)return login();if(submitting||job&&['queued','running'].includes(job.status))throw Error('Finish or cancel the active job first.');
+ if(!confirm('End this private session? Download your reports first. Email cannot restore them.'))return;
+ const k=token;clearSession();sessionAPI('delete',{idToken:k}).catch(()=>{});msg('Session ended. Local draft still open.')
+});
+let submitting=false;
 async function run(mode){
  valid();checkDraft(d);if(flags())return dlg('Review connection',band(esc(flags()),true)+'<p>You can still save the editable draft.</p>');
  if(!token)return login();
  if(job&&['queued','running'].includes(job.status))return pick('results');
- let r=++reqno;clearTimeout(timer);study=null;job=null;if(sel==='results')inspect();msg('Checking availability…');
- let body={draft:d,mode},hash=await sha256(new TextEncoder().encode(canonical([laptopVersion,body])));if(r!==reqno)return;let j=await api('/jobs',body);if(r!==reqno){if(['queued','running'].includes(j.status)&&token)api('/jobs/'+j.id+'/cancel',{}).catch(()=>msg('Cancellation unconfirmed.'));return}if(j.hash!==hash)throw Error('Worker or draft mismatch');job=j;pick('results');msg(j.status);
- async function poll(){if(r!==reqno)return;try{let v=await api('/jobs/'+j.id);if(r!==reqno)return;if(v.id!==j.id||v.hash!==j.hash)throw Error('Report identity mismatch');job=v;msg(v.stage||v.status);if(sel==='results')inspect();if(['queued','running'].includes(v.status))timer=setTimeout(poll,2500)}catch(e){msg(e.message)}}
+ if(submitting)return;submitting=true;try{
+ let r=++reqno;clearTimeout(timer);study=null;if(sel==='results')inspect();msg('Checking availability…');
+ let body={draft:structuredClone(d),mode},hash=await sha256(new TextEncoder().encode(canonical([laptopVersion,body])));if(r!==reqno)return;let j=await api('/jobs',body);if(r!==reqno){if(['queued','running'].includes(j.status)&&token)api('/jobs/'+j.id+'/cancel',{}).catch(()=>msg('Cancellation unconfirmed.'));return}if(j.hash!==hash)throw Error('Worker or draft mismatch');job=j;pick('results');msg(j.status);
+ async function poll(){if(r!==reqno)return;try{let v=await api('/jobs/'+j.id);if(r!==reqno)return;if(v.id!==j.id||v.hash!==j.hash)throw Error('Report identity mismatch');job=v;msg(v.stage||v.status);if(sel==='results')inspect();if(['queued','running'].includes(v.status))timer=setTimeout(poll,2500)}catch(e){if(r!==reqno)return;msg(e.message);if(job?.id===j.id){job={...job,status:'unconfirmed',stage:e.message};if(sel==='results')inspect()}}}
  if(['queued','running'].includes(j.status))timer=setTimeout(poll,1200)
+ }finally{submitting=false}
 }
-V.init(redraw,pick);account();render();$('info').textContent='Fresh elastic calculation required.';msg('New draft · Select a part or add a component.')
-
+V.init(redraw,pick);restoreSession();account();render();$('info').textContent='Fresh elastic calculation required.';msg('New draft · Select a part or add a component.')

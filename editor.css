@@ -2,3 +2,8 @@
 @media(max-width:1100px){.hint{display:none}.steps{gap:2px}.steps button{padding:8px 9px}header{padding:9px 13px}}
 @media(max-width:950px){main{grid-template-columns:minmax(175px,30%) minmax(0,1fr);height:auto}.work{grid-column:1/-1;grid-row:1}#stage{min-height:440px}#dock{max-height:290px}#parts,#inspect{max-height:none}#changed,header i{display:none}.strip{height:auto;flex-wrap:wrap;padding:7px}.brand{font-size:19px}header{flex-wrap:wrap}#title{width:38%}footer{height:auto;min-height:36px;flex-wrap:wrap}}
 @media(max-width:630px){header{gap:5px}header button{padding:6px 8px;font-size:13px}#title{width:calc(100% - 140px)}.steps{width:100%}#refs{max-width:52%;margin-right:auto}.strip .fill{display:none}#stage{min-height:330px}.views button,.zoom button{padding:4px 6px}.views{left:7px;top:8px}.zoom{right:7px;top:8px}.legend{bottom:7px;gap:8px}.grid{grid-template-columns:1fr}.heading{font-size:14px;padding:10px 8px;flex-wrap:wrap}.props{padding:0 10px 12px}main{grid-template-columns:42% 58%}#tree button{padding:6px 0;gap:4px}#tree small{font-size:11px}#tree b{font-size:12px}#tree button.child{padding-left:5px;font-size:12px}.bottom{padding:0 7px 9px}.row{gap:5px}footer{padding:6px}.steps button{flex:1}}
+
+#account,code{overflow-wrap:anywhere}code{display:block;font-size:12px;color:#114c4c;background:#e8f6f5;padding:8px 10px;border-radius:5px;user-select:all}#recover{width:100%;margin-bottom:10px}
+
+
+#visit label{display:block;font-weight:600;margin:0 0 9px}#surveyMail{width:100%;height:40px;margin-bottom:4px}#visit p{line-height:1.48}#feedback{color:#922902;line-height:1.35}#visit button{margin:5px 3px 0 0}#modal{max-height:93dvh;overflow:auto}
