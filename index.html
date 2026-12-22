@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light">
+<title>SteelCon | General Steel Connection Design</title>
+<link rel="stylesheet" href="editor.css"></head>
+<body><header><div class="brand"><svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true"><path fill="#56e0cc" d="M2 3H34V10H22V26H34V33H2V26H14V10H2Z"/><circle cx="29" cy="18" r="3.5" fill="#fff"/></svg>SteelCon</div><i></i><input id="title" aria-label="Project title" maxlength="60" value="New connection"><span id="changed">Draft</span><div class="fill"></div><button id="new">New</button><button id="open">Open</button><button id="save">Save draft</button><button id="signin">Sign in</button><input type="file" accept=".json,application/json" id="file" hidden></header>
+<div class="strip"><div class="steps"><button id="model" class="on">Model</button><button id="actions">Load cases</button><button id="analysis">Results</button></div>
+<div class="fill"></div><select aria-label="Verified reference library" id="refs"><option value="">Reference studies</option></select><button class="primary" id="go">Commit & run</button></div>
+<main>
+<aside id="parts"><div class="heading">Assembly <button id="insert" class="soft">+ Add</button></div><nav id="tree"></nav><div class="bottom"><span class="meta">Workspace</span><div id="account"></div><div id="info"></div></div></aside>
+<section class="work"><div id="stage"><div class="views"><button id="iso" class="on">3D</button><button id="front">Front</button><button id="side">Side</button><button id="explode" title="Separate components in the preview">Explode</button></div>
+<div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="minus" aria-label="Zoom out">−</button></div>
+<svg id="scene" viewBox="0 0 740 540" role="img" aria-label="Interactive connection geometry"></svg>
+<div class="legend"><span>Support</span><span>Member</span><span>Plate</span><span>Weld</span></div><small class="hint">Drag to orbit · mm</small></div>
+<section id="dock"><div class="heading">Load cases <span class="sub">kN · kN·m</span><div class="fill"></div><button class="soft" id="addload">+ Add case</button></div><div class="scroll"><table><thead><tr><th>Case</th><th>State</th><th>Point</th><th>Fx</th><th>Fy</th><th>Fz</th><th>Mx</th><th>My</th><th>Mz</th><th></th></tr></thead><tbody id="rows"></tbody></table></div><p class="small">Core axes · +x out from support, +y across, +z up. Each row acts at its member point. Enter SLS separately.</p></section></section>
+<aside id="inspect"></aside>
+</main>
+<footer><span class="dot"></span><span id="message" role="status"></span><div class="fill"></div><span>Research · Engineering acceptance off</span></footer>
+<dialog id="modal"><div class="heading"><span id="mt"></span><button id="close" aria-label="Close dialog">×</button></div><div id="content"></div></dialog>
+<script src="config.js"></script><script src="view.js"></script><script src="editor.js"></script></body></html>
