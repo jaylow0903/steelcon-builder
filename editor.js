@@ -4,10 +4,10 @@ const support=()=>({h:250,b:210,tw:12,tf:16,grade:275,face:'Flange'}),member=()=
 function load(members,number){return {id:newID('L'),kind:'ULS',points:Object.fromEntries(members.map(m=>[m.id,zero()]))}}
 function starter(blank=false){
  let d={schema:'SC-Builder-1',title:blank?'New connection':'Beam to column joint',support:null,members:[],plates:[],cases:[]};
- if(!blank){let m=member(),p=part(m.id);p.bolts=group();p.weld=pair();d.support=support();d.members=[m];d.plates=[p];let l=load(d.members);l.points[m.id]=[0,0,-15,0,0,0];d.cases.push(l)}
+ if(!blank){let m=Sections.initial(member(),false),p=part(m.id);p.h=220;p.bolts=group();p.weld=pair();d.support=Sections.initial(support(),true);d.members=[m];d.plates=[p];let l=load(d.members);l.points[m.id]=[0,0,-15,0,0,0];d.cases.push(l)}
  return d
 }
-let d=starter(),sel=d.plates[0].id,dirty=false,rev=0,token='',job=null,study=null,user='',timer,reqno=0;
+let d=starter(true),sel='S',dirty=false,rev=0,token='',job=null,study=null,user='',timer,reqno=0;
 const msg=s=>$('message').textContent=s, act=(id,f)=>$(id).onclick=async()=>{try{await f()}catch(e){msg(e.message);if($('modal').open)$('feedback').textContent=e.message}},
 btn=(id,s,cl='')=>'<button id="'+id+'" class="'+cl+'">'+s+'</button>', meta=s=>'<span class="meta">'+s+'</span>', band=(s,warn=false)=>'<div class="band'+(warn?' attn':'')+'">'+s+'</div>',
 options=(vs,val)=>vs.map(v=>{let [k,t]=Array.isArray(v)?v:[v,v];return '<option value="'+esc(k)+'" '+(String(k)===String(val)?'selected':'')+'>'+esc(t)+'</option>'}).join(''),
@@ -18,23 +18,27 @@ function flags(){
  if(!d.plates.length)return 'Add a plate to a connecting member.';
  if(d.members.length!==1||d.plates.length!==1||d.plates[0].type!=='End')return 'Draft only. The worker currently supports a single end plate and one member.';
  let m=d.members[0],p=d.plates[0];
+ if([m,d.support].some(a=>a.b<40||a.h<40||a.b>900||a.h>900||a.tw<4||a.tw>40||a.tf<4||a.tf>40))return 'Draft only. This worker requires depth and width 40–900 mm and thicknesses 4–40 mm.';
+ if(m.family==='I'&&(m.h>p.h||m.b>p.w))return 'Draft only. The end plate must cover the incoming section depth and width for this worker.';
+ if(p.weld&&p.weld.leg>m.tw)return 'Draft only. The fillet leg exceeds the incoming web thickness. Edit the weld or choose a different member.';
+ if(p.weld&&p.weld.leg>p.t)return 'Draft only. The fillet leg exceeds the end plate thickness.';
  if(m.grade!==p.grade)return 'Draft only. Use matching member and plate grades for this worker.';if(m.alpha||m.beta||m.roll||m.y||m.z||p.y||p.z)return 'Draft only. The worker requires a centred, square connection.';
  if(p.bolts&&(p.bolts.grade!=='8.8'||p.bolts.rows>4))return 'Draft only. Screening supports grade 8.8 and 2 to 4 rows.';if(!p.weld||p.weld.sides!=='Both'||!p.bolts||p.bolts.cols!==2||p.bolts.y||p.bolts.z)return 'Use a centred two-column bolt group and a paired web weld.';
  if(!d.cases.length||d.cases.some(l=>!Object.values(l.points).some(a=>a.some(Boolean))))return 'Enter a nonzero load for every case.';
  return ''
 }
 function update(){if(job&&['queued','running'].includes(job.status)&&token)api('/jobs/'+job.id+'/cancel',{}).catch(()=>msg('Previous job detached. Cancellation could not be confirmed.'));rev++;dirty=true;job=null;study=null;clearTimeout(timer);reqno++;$('changed').textContent='Edited';$('refs').value='';msg(flags()||'Unverified · Run checks to validate geometry and loads');$('info').textContent=flags()||'Worker validation required. No active results.';redraw()}
-function pick(k){sel=k;render();if(innerWidth<950)$('inspect').scrollIntoView({block:'nearest'})}
+function pick(k){Sections.ready();sel=k;render();if(innerWidth<950)$('inspect').scrollIntoView({block:'nearest'})}
 function edit(k){update();pick(k)}
 function tree(){
  let node=(id,tag,s,b,t='')=>'<button class="'+t+(sel===id?' on':'')+'" data-pick="'+id+'"><span class="tag">'+tag+'</span><span><b>'+s+'</b>'+(b?'<small>'+b+'</small>':'')+'</span></button>';
  let a=d.support;
- $('tree').innerHTML=meta('Supporting member')+(a?node('S','S','I / H section',a.h+' × '+a.b+' · '+a.face):btn('newS','+ Support'))+meta('Connecting members')+d.members.map((m,i)=>node(m.id,'M'+(i+1),m.family==='Flat'?'Flat bar':'I / H section',m.h+' × '+(m.family==='Flat'?m.tw:m.b)+' · S'+m.grade,'member')).join('')+(d.members.length<3?btn('newM','+ Member'):'')+meta('Connection details')+d.plates.map((p,i)=>node(p.id,'P'+(i+1),p.type+(p.type==='Stiffener'?'':' plate'),p.w+' × '+p.h+' × '+p.t,'plate')+(p.bolts?node('B'+p.id,'B','M'+p.bolts.d+' · '+p.bolts.rows+' × '+p.bolts.cols,'','child'):'')+(p.weld?node('W'+p.id,'W',p.weld.leg+' mm fillet','','child'):'')).join('')+(d.members.length&&d.plates.length<8?btn('newP','+ Plate'):'');
+ $('tree').innerHTML=meta('Supporting member')+(a?node('S','S',esc(Sections.labels(a)),a.h+' × '+a.b+' · '+a.face):btn('newS','+ Support'))+meta('Connecting members')+d.members.map((m,i)=>node(m.id,'M'+(i+1),esc(Sections.labels(m)),m.h+' × '+(m.family==='Flat'?m.tw:m.b)+' · S'+m.grade,'member')).join('')+(d.members.length<3?btn('newM','+ Member'):'')+meta('Connection details')+d.plates.map((p,i)=>node(p.id,'P'+(i+1),p.type+(p.type==='Stiffener'?'':' plate'),p.w+' × '+p.h+' × '+p.t,'plate')+(p.bolts?node('B'+p.id,'B','M'+p.bolts.d+' · '+p.bolts.rows+' × '+p.bolts.cols,'','child'):'')+(p.weld?node('W'+p.id,'W',p.weld.leg+' mm fillet','','child'):'')).join('')+(d.members.length&&d.plates.length<8?btn('newP','+ Plate'):'');
  $('tree').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pick(b.dataset.pick));for(let [id,k]of [['newS','S'],['newM','M'],['newP','P']])if($(id))act(id,()=>insert(k))
 }
 function insert(k){
- if(k==='S'&&!d.support){d.support=support();edit('S')}
- else if(k==='M'&&d.members.length<3){let m=member();m.z=d.members.length*175;d.members.push(m);d.cases.forEach(c=>c.points[m.id]=zero());edit(m.id)}
+ if(k==='S'&&!d.support){d.support=Sections.initial(support(),true);edit('S')}
+ else if(k==='M'&&d.members.length<3){let m=Sections.initial(member(),false);m.z=d.members.length*175;d.members.push(m);d.cases.forEach(c=>c.points[m.id]=zero());edit(m.id)}
  else if(k==='P'&&d.members.length&&d.plates.length<8){
   dlg('Add plate','<label>Owner<select id="owner">'+options(d.members.map((m,i)=>[m.id,'M'+(i+1)]),sel)+'</select></label><label>Component<select id="type">'+options(['End','Fin','Stiffener'],'End')+'</select></label>'+btn('makeP','Add plate','primary'));
   act('makeP',()=>{let p=part($('owner').value,$('type').value);d.plates.push(p);close();edit(p.id)})
@@ -48,7 +52,7 @@ function inspect(){
  let mat=()=>field('grade','Steel grade',[[235,'S235'],[275,'S275'],[355,'S355']]),pos=(k,s)=>field(k,s,null,-500,500),grid=s=>'<div class="grid">'+s+'</div>',title,body;
  if(m||g==='S'){
   title=m?'Connecting member':'Supporting member';
-  body=meta('Section · mm')+grid((m?field('family','Profile',[['I','I / H'],['Flat','Flat bar']]):field('face','Bearing face',['Flange','Web']))+mat()+field('h','Depth H')+(m?.family==='Flat'?field('tw','Width t'):field('b','Width B')+field('tw','Web t')+field('tf','Flange t')));
+  body=Sections.panel(o)+(Sections.isCatalogue(o)?grid((m?'':field('face','Bearing face',['Flange','Web']))+mat()):grid((m?field('family','Profile',[['I','I / H'],['Flat','Flat bar']]):field('face','Bearing face',['Flange','Web']))+mat()+field('h','Depth H')+(m?.family==='Flat'?field('tw','Width t'):field('b','Width B')+field('tw','Web t')+field('tf','Flange t'))));
   if(m)body+=meta('Placement · mm')+grid(pos('y','Across y')+pos('z','Vertical z')+field('offset','Load point from weld face · x',null,-500,500,true))+meta('Orientation · degrees')+grid(field('alpha','Elevation α',null,-75,75)+field('beta','Azimuth β',null,-75,75)+field('roll','Roll',[0,90,-90,180]))+band('Angles rotate the member preview. Only zero angles and zero y and z offsets are eligible for this analysis.');
   else body+=band('Steel support with local compression-only contact. The complete support member is outside the calculation scope.')
  }else if(g==='P'){
@@ -59,6 +63,7 @@ function inspect(){
   title='Web weld';body=meta('Fillet · mm')+grid(field('leg','Equal leg')+field('length','Length')+field('sides','Weld sides',['Both','Left','Right'],1,1,true))+band('Web welds are centred vertically. The leg dimension is not the throat. No flange weld is assumed.')
  }
  h.innerHTML='<div class="heading">'+title+'</div><div class="props">'+body+'<div class="row">'+(p&&g!=='P'?btn('parentP','Plate'):'')+btn('delete','Remove','warn')+'</div></div>';
+ if(m||g==='S')Sections.bind(o);
  h.querySelectorAll('[data-prop]').forEach(el=>{
   let k=el.dataset.prop;
   el.oninput=()=>{if(el.validity.valid){o[k]=typeof o[k]==='number'?Number(el.value):el.value;if(k==='d')o.hole=({12:13,16:18,20:22,24:26})[o.d];update();tree()}else{update();msg('Invalid dimension. Correct it before continuing.')}};
@@ -79,7 +84,7 @@ function inputs(){
  $('addload').disabled=!d.members.length||d.cases.length>=3
 }
 function render(){$('title').value=d.title;tree();inspect();inputs();redraw();$('model').classList.toggle('on',sel!=='results');$('analysis').classList.toggle('on',sel==='results')}
-function valid(){let el=document.querySelector('main :invalid');if(el){el.reportValidity();throw Error('Correct the highlighted value.')}if(d.cases.some(c=>Object.values(c.points).some(v=>v.includes(null))))throw Error('Restore a valid action.');if(!d.title.trim())throw Error('Enter a project title.')}
+function valid(){Sections.ready();Sections.entries(d);let el=document.querySelector('main :invalid');if(el){el.reportValidity();throw Error('Correct the highlighted value.')}if(d.cases.some(c=>Object.values(c.points).some(v=>v.includes(null))))throw Error('Restore a valid action.');if(!d.title.trim())throw Error('Enter a project title.')}
 function download(filename,data,type='application/json'){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
@@ -87,7 +92,7 @@ function checkDraft(x){
  const exact=(o,keys)=>{if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).sort().join(' ')!==keys.split(' ').sort().join(' '))throw Error('Invalid draft fields')};
  const assert=b=>{if(!b)throw Error('Invalid draft. Use a SteelCon Builder JSON file.')};
  const shape=(o,ex)=>{exact(o,Object.keys(ex).join(' '));for(let k in ex)if(typeof ex[k]==='number')assert(Number.isFinite(o[k])&&Math.abs(o[k])<=1500)};
- shape(x,starter());assert(x.schema==='SC-Builder-1'&&typeof x.title==='string'&&x.title.length<=60&&Array.isArray(x.members)&&x.members.length<=3&&Array.isArray(x.plates)&&x.plates.length<=8&&Array.isArray(x.cases)&&x.cases.length<=3);
+ shape(x,starter(true));assert(x.schema==='SC-Builder-1'&&typeof x.title==='string'&&x.title.length<=60&&Array.isArray(x.members)&&x.members.length<=3&&Array.isArray(x.plates)&&x.plates.length<=8&&Array.isArray(x.cases)&&x.cases.length<=3);
  let ids=new Set(),id=(o,key)=>{assert(typeof o.id==='string'&&new RegExp('^'+key+'[a-f0-9]{8}$').test(o.id)&&!ids.has(o.id));ids.add(o.id)};
  if(x.support!==null){shape(x.support,support());assert(['Web','Flange'].includes(x.support.face))}
  for(let m of x.members){shape(m,member());id(m,'M');assert(['Flat','I'].includes(m.family))}
@@ -95,13 +100,14 @@ function checkDraft(x){
  for(let c of x.cases){exact(c,'id kind points');id(c,'L');assert(['ULS','SLS'].includes(c.kind));exact(c.points,x.members.map(m=>m.id).join(' '));for(let a of Object.values(c.points))assert(Array.isArray(a)&&a.length===6&&a.every(v=>Number.isFinite(v)&&Math.abs(v)<=1000))}
  return x
 }
-document.addEventListener('click',e=>{let el=document.querySelector('#inspect input:invalid');if(el&&!el.contains(e.target)&&!$('modal').open){e.preventDefault();e.stopImmediatePropagation();el.reportValidity();msg('Correct the invalid dimension before continuing.')}},true);
+document.addEventListener('click',e=>{if(Sections.pending()&&!e.target.closest('#selectors,#catalogue')&&!$('modal').open){e.preventDefault();e.stopImmediatePropagation();msg('Choose a size or cancel the section change.');return}let el=document.querySelector('#inspect input:invalid');if(el&&!el.contains(e.target)&&!$('modal').open){e.preventDefault();e.stopImmediatePropagation();el.reportValidity();msg('Correct the invalid dimension before continuing.')}},true);
 act('close',close);act('new',()=>{if(dirty&&!confirm('Discard changes and start a blank connection?'))return;d=starter(true);update();render();insert('S')});
-act('open',()=>$('file').click());$('file').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;if(f.size>24000)throw Error('File exceeds 24 kB');let x=checkDraft(JSON.parse(await f.text()));if(dirty&&!confirm('Replace the current draft?'))return;d=x;update();dirty=false;$('changed').textContent='Opened';pick(d.plates[0]?.id||'S')}catch(e){msg(e.message)}finally{$('file').value=''}};
-act('save',()=>{valid();checkDraft(d);download('SteelCon-draft.json',JSON.stringify(d,null,2));dirty=false;$('changed').textContent='Saved';msg('Local draft saved. Results and credentials excluded.')});
+act('open',()=>$('file').click());$('file').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;if(f.size>24000)throw Error('File exceeds 24 kB');let x=Sections.read(JSON.parse(await f.text()));if(dirty&&!confirm('Replace the current draft?'))return;d=x;update();dirty=false;$('changed').textContent='Opened';pick(d.support?'S':d.members[0]?.id||'S');msg(Sections.entries(d).length?'Saved section designations verified.':'Numeric draft opened as custom. No catalogue assumed.')}catch(e){msg(e.message)}finally{$('file').value=''}};
+act('save',()=>{valid();checkDraft(d);download('SteelCon-project.json',JSON.stringify(Sections.project(d),null,2));dirty=false;$('changed').textContent='Saved';msg('Draft with section IDs saved. Use Solver JSON for the local launcher.')});
+act('packet',()=>{valid();checkDraft(d);if(flags())throw Error(flags());download('SteelCon-draft.json',JSON.stringify(d,null,2));msg('Numeric worker input exported. Save draft separately to retain catalogue designations.')});
 act('insert',()=>{dlg('Add component',(!d.support?btn('is','Supporting member')+' ':'')+(d.members.length<3?btn('im','Connecting member')+' ':'')+(d.members.length&&d.plates.length<8?btn('ip','Plate'):'')+'<p>Select a plate to attach bolts and welds.</p>');for(let [id,k] of [['is','S'],['im','M'],['ip','P']])if($(id))act(id,()=>{close();insert(k)})});
 $('title').oninput=e=>{d.title=e.target.value;update();if(sel==='results')inspect()};
-act('addload',()=>{d.cases.push(load(d.members));update();inputs();inspect()});act('model',()=>pick(d.plates[0]?.id||'S'));act('actions',()=>{$('dock').scrollIntoView({block:'center'});$('rows').querySelector('input')?.focus()});act('analysis',()=>pick('results'));act('go',()=>run('auto'));
+act('addload',()=>{d.cases.push(load(d.members));update();inputs();inspect()});act('model',()=>pick(d.support?'S':d.members[0]?.id||'S'));act('actions',()=>{$('dock').scrollIntoView({block:'center'});$('rows').querySelector('input')?.focus()});act('analysis',()=>pick('results'));act('go',()=>run('auto'));
 
 const labels=['Bolt shear · kN','Bolt tension · kN','Bolt ratio','Plate VM · MPa','Plate / yield','Weld eq. · MPa','Weld / yield','Weld normal · MPa','Weld normal / limit','Shank VM · MPa','Shank ratio'];
 const fmt=x=>Number(x.toPrecision(6)).toString();
@@ -257,4 +263,8 @@ async function run(mode){
  if(['queued','running'].includes(j.status))timer=setTimeout(poll,1200)
  }finally{submitting=false}
 }
-V.init(redraw,pick);restoreSession();account();render();$('info').textContent='Fresh elastic calculation required.';msg('New draft · Select a part or add a component.')
+Sections.load().then(()=>{
+ if(!Sections.unavailable.includes('UK')) d=starter();
+ V.init(redraw,pick);restoreSession();account();render();$('info').textContent='Fresh elastic calculation required.';document.querySelector('main').inert=false;document.querySelector('header').inert=false;document.querySelector('.strip').inert=false;
+ msg(Sections.unavailable.length?'Catalogue could not be verified: '+Sections.unavailable.join(', ')+'. Reload before using it.':'Select a member, choose a family and search for a section size.')
+}).catch(()=>msg('Editor could not start. Refresh to reload the files.'))

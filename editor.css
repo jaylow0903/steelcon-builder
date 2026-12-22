@@ -7,3 +7,32 @@
 
 
 #visit label{display:block;font-weight:600;margin:0 0 9px}#surveyMail{width:100%;height:40px;margin-bottom:4px}#visit p{line-height:1.48}#feedback{color:#922902;line-height:1.35}#visit button{margin:5px 3px 0 0}#modal{max-height:93dvh;overflow:auto}
+
+/* Desktop Joint setup – members and section controls beside the model */
+header{background:#1e394f;min-height:54px;padding:8px 16px}.brand{font-size:20px}.strip{height:auto;min-height:48px}button.primary{background:#296287;border-color:#296287}
+.steps button.on{background:#eaf3fa;border-bottom:3px solid #296287;color:#194e72}
+#inspect .heading{font-weight:600}.section-ui label{display:grid;grid-template-columns:104px minmax(0,1fr);gap:6px;align-items:center;font-size:13px;color:#173752;margin:8px 0}
+.section-ui select,.section-ui input{font-size:13px;border-color:#a3b4c1;color:#153046;min-height:36px}
+.section-ui [hidden]{display:none!important}.section-ui .row{justify-content:space-between;margin:6px 0}
+.section-ui button{font-size:12px;padding:5px 7px}.section-ui a{color:#195d80}.section-ui .sourceLine,.profile-stats{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:12px;margin:10px 0}
+.profile-stats{background:#eaf4f4;padding:7px 10px;color:#175d60;margin:0;border-radius:5px 5px 0 0;font-size:13px}
+.section-ui dl{margin:0;background:#f1f6f9;font-size:12px;padding:8px;display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.section-ui dl.dimensions{grid-template-columns:repeat(5,1fr);gap:4px}
+.section-ui dt{font-size:11px;color:#516979}.section-ui dd{margin:0;font-size:14px;font-variant-numeric:tabular-nums;font-weight:620}
+.section-info{background:#f1f6f9;padding:5px 9px 9px;font-size:13px;color:#234c64}.section-info summary{cursor:pointer}.section-info small{font-size:12px}
+#tree button.on{background:#e8f3f1;border-color:#6eb3a9}#tree button:not(.plate):not(.child){margin-bottom:4px}#parts .heading{gap:4px}
+@media(min-width:951px){
+ main{height:calc(100dvh - 142px);min-height:620px;grid-template-columns:clamp(212px,17.8vw,270px) clamp(360px,29vw,475px) minmax(0,1fr);gap:10px;padding:10px;background:#edf2f6}
+ .work{grid-column:3;grid-row:1}#inspect{grid-column:2;grid-row:1}
+ aside,.work{border:1px solid #d6e2eb;border-radius:6px}
+ .heading{padding:11px 13px;font-size:15px}#tree{padding:0 7px 12px}#tree button{padding:8px 5px;gap:6px}#tree b{font-size:13px}
+ #parts .bottom{padding:9px 12px}.props{padding:0 14px 14px}
+ #title{width:min(24vw,330px)}
+}
+@media(max-width:1100px){#changed{display:none}#title{max-width:22vw}header button{padding:7px 9px}}
+@media(max-width:950px){#title{max-width:none}.section-ui dl.dimensions{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:630px){
+ main{display:flex;flex-direction:column}.work{order:-1}#parts{display:block}#parts .bottom{display:none}#tree{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:6px 10px}#tree .meta{display:none}#tree button{padding:5px;border-color:#e2e9ef}#tree button.child{padding:5px}
+ .section-ui label{grid-template-columns:94px minmax(0,1fr)}.section-ui dl.dimensions{grid-template-columns:repeat(5,1fr)}
+ .props .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.props .grid .wide{grid-column:1/-1}header{padding:7px 10px}#inspect{scroll-margin-top:8px}
+}

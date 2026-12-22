@@ -1,0 +1,16 @@
+SteelCon | Section selector | SC4
+Catalogue files are separate, downloadable, human-readable data. No design checks are contained in these tables.
+Each row gives family, designation, h, b, tw, tf, root radius (mm), mass (kg/m), area (mm²), Iy and Iz (mm⁴), Wel,y and Wel,z (mm³). y is the major axis. A size name is a nominal designation. Use the dimensions displayed in the section panel.
+ 
+uk-sections.json | 107 UB + 46 UC | GPL-2.0, see GPL-2.txt
+Adapted for the selector on 22 December 2026 from the UK/data/UB.json and UC.json files in steelsnakes 0.0.1a11, Wayne Maranga. The source package is available at https://pypi.org/project/steelsnakes/0.0.1a11/ . Distribution SHA-256 707e0d7d91de7fccd1a6e0a1aeff365896cc49f634e7afae161c7fa55c58467e.
+Numeric columns selected and reordered. Unit conversions from cm², cm⁴ and cm³ to mm², mm⁴ and mm³ were applied before publication. UK data is provided under the source project's GPL-2.0 licence. No proprietary book, PDF or original desktop database is distributed.
+ 
+en-sections.json | HEA, HEB, HEM, IPE | LGPL-3.0, see LGPL-3.txt and GPL-3.txt
+90 I profiles from eurocodepy, https://github.com/pcachim/eurocodepy . Based on the separate EN table identified by the desktop loader at https://github.com/ahmedalisteel-star/steel-sections/blob/eded68ada8b3029ac477bbec89c2be0a47340ab8/data/en_i_profiles.json . Adapted for the selector on 22 December 2026. Selected SI columns only, family tags shortened and decimal conversion noise removed to 0.00001.
+Both JSON tables are the preferred editable source forms. To substitute modified rows in a local copy, update the corresponding SHA-256 values at the top of sections.js. Each table retains its own licence. No warranty is given. Confirm properties against the relevant national standard and product certificate before use.
+
+Optional local file | US AISC v15.0 SI
+On a licensed SteelCon Mesh Editor installation select build/app/Catalogues/catalogue.aisc.json for revision 43790262977-1. Only I profiles are selectable. The browser verifies the file locally. No file is uploaded or persisted. Load it again before opening a project that uses these selections. Check the installed data before use.
+ 
+Save draft keeps section IDs and edition fingerprints. Solver JSON outputs the original numeric SC-Builder-1 input for the private Windows adapter. A numeric draft reopens as custom. The member analysis uses a rigid incoming member and local contact bed only. Member capacities, rolled fillets and hole or weld clearances require separate review. The sketch uses sharp corners.
