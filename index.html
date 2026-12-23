@@ -1,18 +1,24 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self' https://identitytoolkit.googleapis.com https://firestore.googleapis.com; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; form-action 'none'; base-uri 'none'"><title>SteelCon | General Steel Connection Design</title>
-<link rel="stylesheet" href="editor.css?v=sc4"></head>
-<body><header inert><div class="brand"><svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true"><path fill="#56e0cc" d="M2 3H34V10H22V26H34V33H2V26H14V10H2Z"/><circle cx="29" cy="18" r="3.5" fill="#fff"/></svg>SteelCon</div><i></i><input id="title" aria-label="Project title" maxlength="60" value="New connection"><span id="changed">Draft</span><div class="fill"></div><button id="new">New</button><button id="open">Open</button><button id="save">Save draft</button><button id="packet" title="Export numeric draft for the Windows launcher">Solver JSON</button><button id="signin">Start session</button><input type="file" accept=".json,application/json" id="file" hidden></header>
-<div class="strip" inert><div class="steps"><button id="model" class="on">Joint setup</button><button id="actions">Load cases</button><button id="analysis">Results</button></div>
-<div class="fill"></div><select aria-label="Verified reference library" id="refs"><option value="">Reference studies</option></select><button class="primary" id="go">Commit & run</button></div>
+<link rel="stylesheet" href="editor.css?v=studio6"></head>
+<body>
+<header inert><strong><b>I</b> SteelCon</strong><span>CONNECTION STUDIO</span><span>Steel connection workspace</span><i></i>
+<button id="open">Open</button><button id="save">Save</button><button id="export">Export V2</button>
+<input type="file" accept=".json,application/json" id="file" hidden></header>
+<nav class="strip" inert aria-label="Workflow">
+<button id="model">01 &nbsp; Joint setup</button><button id="actions">02 &nbsp; Loads</button><button id="geometry">03 &nbsp; Plates &amp; bolts</button><button id="analysis">04 &nbsp; Results</button><button id="report">05 &nbsp; Report</button><button id="studies">06 &nbsp; Study results</button>
+<button id="advancedFE">FEM / Meshfree…</button><button id="advanced">Advanced…</button></nav>
 <main inert>
-<aside id="parts"><div class="heading">Members &amp; parts <button id="insert" class="soft">+ Add</button></div><nav id="tree"></nav><div class="bottom"><span class="meta">Workspace</span><div id="account"></div><div id="info"></div></div></aside>
-<section class="work"><div id="stage"><div class="views"><button id="iso" class="on">3D</button><button id="front">Front</button><button id="side">Side</button><button id="explode" title="Separate components in the preview">Explode</button></div>
-<div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="minus" aria-label="Zoom out">−</button></div>
+<section id="first"><div class="heading"><span id="head"></span><small id="kicker"></small></div>
+<div id="inspect"></div><div id="foot"></div></section>
+<section id="second"><div class="heading"><span id="right"></span><small id="hint">3D &nbsp; / &nbsp; drag to rotate</small></div>
+<div id="tools"></div><div id="stage"><div id="drawTitle">Connection assembly</div>
 <svg id="scene" viewBox="0 0 740 540" role="img" aria-label="Interactive connection geometry"></svg>
-<div class="legend"><span>Support</span><span>Member</span><span>Plate</span><span>Weld</span></div><small class="hint">Drag to orbit · mm</small></div>
-<section id="dock"><div class="heading">Load cases <span class="sub">kN · kN·m</span><div class="fill"></div><button class="soft" id="addload">+ Add case</button></div><div class="scroll"><table><thead><tr><th>Case</th><th>State</th><th>Point</th><th>Fx</th><th>Fy</th><th>Fz</th><th>Mx</th><th>My</th><th>Mz</th><th></th></tr></thead><tbody id="rows"></tbody></table></div><p class="small">Core axes · +x out from support, +y across, +z up. Each row acts at its member point. Enter SLS separately.</p></section></section>
-<aside id="inspect"></aside>
-</main>
-<footer><span class="dot"></span><span id="message" role="status">Checking section catalogues…</span><div class="fill"></div><span>Research · Engineering acceptance off</span></footer>
+<div id="axes">Global axes <span id="boundary"></span></div><div class="hint">Drag to orbit · scroll to zoom · pale parts = context</div></div>
+<div id="views"><select aria-label="Drawing view" id="drawing"><option>3D</option><option>Plan</option><option>Section</option><option>Front</option></select>
+<label><input id="dims" type="checkbox" checked> Dimensions</label><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button><button id="explode">Explode</button></div>
+<div id="preview" hidden></div></section></main>
+<footer><span>STATUS: NOT VERIFIED</span><span id="message" role="status">Checking section catalogues…</span><i></i><span>Eurocode &nbsp; / &nbsp; kN · mm · kNm · MPa</span></footer>
 <dialog id="modal"><div class="heading"><span id="mt"></span><button id="close" aria-label="Close dialog">×</button></div><div id="content"></div></dialog>
-<script src="config.js"></script><script src="view.js"></script><script src="queue.js"></script><script src="sections.js?v=sc4"></script><script src="editor.js?v=sc4"></script></body></html>
+<div hidden id="parking"><span id="changed"></span><span id="info"></span><div id="session"><span id="account"></span> <button id="signin">Start session</button></div><select aria-label="Verified reference library" id="refs"></select></div>
+<script src="config.js"></script><script src="view.js?v=studio6"></script><script src="queue.js"></script><script src="sections.js?v=studio6"></script><script src="editor.js?v=studio6"></script></body></html>

@@ -1,7 +1,7 @@
 'use strict';
 // Section display data stays outside the versioned numeric worker contract.
 const Sections=(()=>{
- const books={UK:['UK · Universal beams and columns','d9465122d543d495a79796906af2c9bb4023f5f7ee33a55a1a6a16b7deb46f1f'],EN:['EN · European I and H sections','fc3258578820f61aa684eaedb1186bdc26a229dd7c83f90563332225bf8936e4']};
+ const books={UK:['UK · BS EN 10365 (Blue Book) · UB / UC','d9465122d543d495a79796906af2c9bb4023f5f7ee33a55a1a6a16b7deb46f1f'],EN:['EN · European I and H sections','fc3258578820f61aa684eaedb1186bdc26a229dd7c83f90563332225bf8936e4']};
  const rows=new Map,chosen=new WeakMap,unavailable=[],familyNames={UB:'Universal beam',UC:'Universal column',IPE:'Parallel flange beam',HEA:'Light wide flange',HEB:'Wide flange',HEM:'Heavy wide flange'};
  const tidy=x=>String(x).toUpperCase().replace(/[\s×X_-]/g,'');
  const SHA=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b))).map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -54,13 +54,13 @@ const Sections=(()=>{
   let val=r?'<div class="profile-stats"><strong>'+esc(text(r))+'</strong><span>'+r[7]+' kg/m</span></div>'+
    '<dl class="dimensions">'+['Depth h','Width b','Web tw','Flange tf','Root r'].map((t,i)=>'<div><dt>'+t+'</dt><dd>'+r[i+2]+'</dd></div>').join('')+'</dl>'+
    '<details class="section-info"><summary>Section properties · mm</summary><dl>'+['Area · mm²','Iᵧ · mm⁴','Iz · mm⁴','Wₑₗ,y · mm³','Wₑₗ,z · mm³'].map((s,i)=>'<div><dt>'+s+'</dt><dd>'+r[8+i].toLocaleString('en-US',{maximumFractionDigits:5})+'</dd></div>').join('')+'</dl><small>Catalogue properties are for reference. The worker receives h, b, web and flange only. Check fillet clearance separately.</small></details>':'';
-  return '<div class="section-ui">'+meta('Section · mm')+
+  return '<div class="section-ui">'+
    '<label>Catalogue<select id="catalogue">'+options(names,a?.code||'Custom')+'</select></label>'+
-   '<div id="selectors"><label>Section family<select id="series"></select></label><label>Find designation<input id="findSection" type="search" autocomplete="off" placeholder="e.g. UC 254 × 254 × 73"></label>'+
-   '<label>Section size<select id="sectionSize"></select></label>'+
-   '<div class="row"><small role="status" id="matches"></small><button hidden id="undoFilter">Cancel selection</button></div></div>'+
-   val+'<div class="sourceLine"><a href="SECTION-SOURCES.txt" target="_blank" rel="noopener noreferrer">Sources &amp; units</a><button id="localCatalogue">Load local catalogue</button></div>'+
-   '<input type="file" id="catalogueFile" accept=".json" hidden></div>'
+   '<div id="selectors"><label>Section family<select id="series"></select></label><label hidden id="findRow">Find designation<input id="findSection" type="search" autocomplete="off" placeholder="e.g. UC 254 × 254 × 73"></label>'+
+   '<label>Section size<span class="row"><select id="sectionSize"></select><button id="search" aria-label="Find designation">Find…</button></span></label>'+
+   '<div class="row" id="pending" hidden><small role="status" id="matches"></small><button hidden id="undoFilter">Cancel selection</button></div></div>'+
+   '<details id="properties"><summary>Section properties &amp; sources</summary>'+val+'<div class="sourceLine"><a href="SECTION-SOURCES.txt" target="_blank" rel="noopener noreferrer">Sources &amp; units</a><button id="localCatalogue">Load local catalogue</button></div>'+
+   '<input type="file" id="catalogueFile" accept=".json" hidden></details></div>'
  }
  let pending=false;
  function bind(o){
@@ -68,17 +68,17 @@ const Sections=(()=>{
   const reset=()=>{
    $('selectors').hidden=c.value==='Custom';
    const families=[...new Set([...rows.values()].filter(b=>b.code===c.value).map(b=>b.row[0]))];
-   s.innerHTML=options([['','All series'],...families.map(v=>[v,v+(familyNames[v]?' · '+familyNames[v]:'')])],a?.code===c.value?a.row[0]:'');
+   s.innerHTML=options([['','All series'],...families.map(v=>[v,v==='UC'?'H section · universal column':v==='UB'?'I section · universal beam':v+(familyNames[v]?' · '+familyNames[v]:'')])],a?.code===c.value?a.row[0]:'');
    f.value='';f.placeholder=c.value==='UK'?'e.g. UC 254 × 254 × 73':c.value==='EN'?'e.g. IPE 160':'e.g. W200X19.3';
   };
   function filter(){
    const q=tidy(f.value);
    const data=[...rows.values()].filter(b=>b.code===c.value&&(!s.value||b.row[0]===s.value)&&tidy(text(b.row)).includes(q));
-   n.innerHTML=options([['',data.length?'Choose a size…':'No matches'],...data.map(b=>[b.id,text(b.row)])],pending?'':a?.id||'');
-   $('matches').textContent=data.length+' available'+(pending?' · choose a size to apply':'');n.disabled=!data.length;cancel.hidden=!pending
+   n.innerHTML=options([['',data.length?'Choose a size…':'No matches'],...data.map(b=>[b.id,((b.code==='UK'&&s.value)?b.row[1]:text(b.row))+(outside(dims(b.row))?' · draft only':'')])],pending?'':a?.id||'');
+   $('matches').textContent=data.length+' available'+(pending?' · choose a size to apply':'');n.disabled=!data.length;cancel.hidden=!pending;$('pending').hidden=!pending
   }
   function wait(){pending=true;filter();msg('Select a section size or cancel. The drawing still shows the previous section.')}
-  s.onchange=()=>{f.value='';wait()};
+  $('search').onclick=()=>{$('findRow').hidden=false;f.focus()};s.onchange=()=>{f.value='';wait()};
   f.oninput=()=>{if(/^(UB|UC|HEA|HEB|HEM|IPE|W|HP|M|S)/.test(tidy(f.value)))s.value='';wait()};
   f.onkeydown=e=>{if(e.key==='Enter'&&n.options.length===2){e.preventDefault();n.selectedIndex=1;n.onchange()}else if(e.key==='Escape'){e.preventDefault();cancel.click()}};
   c.onchange=()=>{if(c.value==='Custom'){chosen.delete(o);pending=false;edit(sel);msg('Custom section. Edit the dimensions directly.');return}reset();wait()};

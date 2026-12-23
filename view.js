@@ -1,14 +1,14 @@
 // Orthographic drafting only. +x normal, +y across the plate, +z vertical.
 'use strict';
-const V=(()=>{let az=.90,el=.34,zoom=1,cut=false,sv,from,drag=false;
-const pt=(p,d)=>p.map((x,i)=>x+d[i]),colors={steel:['#b8cbd8','#8fa8bd','#d6e3eb','#496781'],beam:['#7db6e4','#3f82b8','#aed7f6','#205881'],plate:['#ffc277','#e09746','#ffe2aa','#975721'],weld:['#1fbaa9','#07867e','#74ddcf','#056e67'],bolt:['#486075','#223f58','#7990a3','#17354b']};
+const V=(()=>{let az=-.99,el=.31,zoom=1,cut=false,sv,from,drag=false;
+const pt=(p,d)=>p.map((x,i)=>x+d[i]),colors={steel:['#9eb4be','#a6bac5','#bbd0db','#809db4'],beam:['#bdcfd9','#c4d7e1','#dae6ec','#7e9db7'],active:['#80a9aa','#89b0ae','#9cbfc1','#7699ae'],plate:['#4097bc','#4b9bba','#7cb7d3','#468bac'],weld:['#de9b46','#c57d25','#f1c171','#8f702b'],bolt:['#be872e','#dbab60','#edca84','#916622']};
 const rad=a=>a*Math.PI/180;
 function draw(d,selected){
  if(!sv)return;
  let shapes=[],layer=0,marks=[],c=Math.cos(az),s=Math.sin(az),h=Math.sin(el),k=Math.cos(el);
  const proj=([x,y,z])=>[x*s+y*c,(x*c-y*s)*h-z*k,(x*c-y*s)*k+z*h];
  function face(points,color,id,order=0){
-  let q=points.map(proj),ink=colors[color];
+  let q=points.map(proj),ink=colors[selected===id&&['steel','beam'].includes(color)?'active':color];
   shapes.push({q,id,layer,fill:ink[order],line:ink[3],depth:q.reduce((t,v)=>t+v[2],0)/q.length})
  }
  function box(p,size,color,id,map=v=>v){
@@ -23,11 +23,11 @@ function draw(d,selected){
    face(b,'bolt',id,2)
   }
  }
- let a=d.support,W=a?.b||180,H=a?.h||200,L=Math.max(390,...d.plates.map(p=>p.h+100));
+ let a=d.support,W=a?.b||180,H=a?.h||200,L=studio.rest.S?studio.rest.S.bottom+studio.rest.S.top:1400;
  if(a){
   let web=a.face==='Web',t=web?a.tw:a.tf;
   let parts=[[[0,0,0],[H-2*a.tf,a.tw,L]],...[-1,1].map(sign=>[[sign*(H-a.tf)/2,0,0],[a.tf,W,L]])];
-  for(let [p,b] of parts)box(p,b,'steel','S',([x,y,z])=>web?[y-t/2,x,z]:[x-H/2,y,z])
+  for(let [p,b] of parts)box(p,b,'steel','S',([x,y,z])=>[...(web?[y-t/2,x]:[x-H/2,y]),z+(studio.rest.S?(studio.rest.S.top-studio.rest.S.bottom)/2:0)])
  }
  for(let i=0;i<d.plates.length;i++){
   let p=d.plates[i],m=d.members.find(m=>m.id===p.member);if(!m)continue;
@@ -55,29 +55,33 @@ function draw(d,selected){
  for(let m of d.members){
   let t=d.plates.find(p=>p.member===m.id&&p.type==='End')?.t||0,al=rad(m.alpha),be=rad(m.beta),rr=rad(-m.roll);
   let move=([x,Y,Z])=>{let y=Y*Math.cos(rr)-Z*Math.sin(rr),z=Y*Math.sin(rr)+Z*Math.cos(rr),xx=x*Math.cos(al)+z*Math.sin(al);return [t+(cut?125:0)+xx*Math.cos(be)-y*Math.sin(be),m.y+y*Math.cos(be)+xx*Math.sin(be),m.z+z*Math.cos(al)-x*Math.sin(al)]};
-  let l=265;
+  let l=studio.rest[m.id]?.length||500;
   box([l/2,0,0],[l,m.tw,m.family==='Flat'?m.h:m.h-2*m.tf],'beam',m.id,move);
   if(m.family!=='Flat')for(let sign of [-1,1])box([l/2,0,sign*(m.h-m.tf)/2],[l,m.b,m.tf],'beam',m.id,move);
  }
  let points=shapes.flatMap(o=>o.q),bounds=[0,1].map(j=>{let v=points.map(p=>p[j]);return [Math.min(-5,...v),Math.max(5,...v)]});
- let scale=zoom*Math.min(610/(bounds[0][1]-bounds[0][0]),394/(bounds[1][1]-bounds[1][0])),map=q=>[0,1].map(j=>[370,271][j]+(q[j]-(bounds[j][1]+bounds[j][0])/2)*scale);
- let svg='<g stroke-linejoin="round">'+shapes.sort((a,b)=>a.layer-b.layer||a.depth-b.depth).map(({q,id,fill,line})=>'<polygon data-id="'+id+'" points="'+q.map(p=>map(p).join(',')).join(' ')+'" fill="'+fill+'" stroke="'+(selected===id?'#005b64':line)+'" stroke-width="'+(selected===id?1.5:.85)+'"/>').join('')+'</g>';
- if(Math.abs(c)>.12)for(let [start,end,num,vert] of marks.slice(-2)){
+ const width=sv.clientWidth||700,height=sv.clientHeight||600;sv.setAttribute('viewBox','0 0 '+width+' '+height);
+ let scale=zoom*Math.min((width*.83)/(bounds[0][1]-bounds[0][0]),(height*.91)/(bounds[1][1]-bounds[1][0])),map=q=>[0,1].map(j=>[width/2,height/2][j]+(q[j]-(bounds[j][1]+bounds[j][0])/2)*scale);
+ let svg='<g stroke-linejoin="round">'+shapes.sort((a,b)=>a.layer-b.layer||a.depth-b.depth).map(({q,id,fill,line})=>'<polygon data-id="'+id+'" points="'+q.map(p=>map(p).join(',')).join(' ')+'" fill="'+fill+'" stroke="'+line+'" stroke-width="'+(selected===id?1:.75)+'"/>').join('')+'</g>';
+ if($('dims').checked&&$('drawing').value!=='3D'&&Math.abs(c)>.12)for(let [start,end,num,vert] of marks.slice(-2)){
   let [x,y]=map(proj(start)),[X,Y]=map(proj(end)),ox=vert?-36:0,oy=vert?0:34,u=(x+X)/2+ox,v=(y+Y)/2+oy;
-  svg+='<g pointer-events="none"><path stroke="#325675" stroke-width="1" fill="none" d="M'+x+' '+y+'l'+ox+' '+oy+'L'+(X+ox)+' '+(Y+oy)+'L'+X+' '+Y+'"/><rect rx="4" x="'+(u-29)+'" y="'+(v-11)+'" width="58" height="22" fill="#eff5fa"/><text x="'+u+'" y="'+(v+5)+'" text-anchor="middle" fill="#1f415f" font-size="15">'+Number(num)+'</text></g>'
+  svg+='<g pointer-events="none"><path stroke="#325675" stroke-width="1" fill="none" d="M'+x+' '+y+'l'+ox+' '+oy+'L'+(X+ox)+' '+(Y+oy)+'L'+X+' '+Y+'"/><rect rx="4" x="'+(u-29)+'" y="'+(v-11)+'" width="58" height="22" fill="#eff5fa"/><text x="'+u+'" y="'+(v+5)+'" text-anchor="middle" fill="#1f415f" font-size="11">'+Number(num)+'</text></g>'
  }
  for(let [i,col] of ['#c95042','#078477','#2871b7'].entries()){
-  let [dx,dy]=proj([0,1,2].map(j=>j===i?33:0));svg+='<g transform="translate(64 428)" fill="'+col+'"><path stroke="'+col+'" stroke-width="2.8" d="M0 0L'+dx+' '+dy+'"/><text x="'+(1.4*dx-4)+'" y="'+(1.4*dy+4)+'" font-size="15">'+('xyz'[i])+'</text></g>'
+  let [dx,dy]=proj([0,1,2].map(j=>j===i?33:0));svg+='<g transform="translate(48 '+(height-44)+')" fill="'+col+'"><path stroke="'+col+'" stroke-width="2" d="M0 0L'+dx+' '+dy+'"/><text x="'+(1.4*dx-4)+'" y="'+(1.4*dy+4)+'" font-size="11">'+('XYZ'[i])+'</text></g>'
  }
  sv.innerHTML=svg
 }
 function init(update,select){
  sv=document.getElementById('scene');
  const on=(id,f)=>document.getElementById(id).onclick=()=>{f();update()};
- for(let [id,a,e] of [['iso',.90,.34],['side',Math.PI/2,0],['front',0,0]])on(id,()=>{az=a;el=e;zoom=1;for(let x of ['iso','side','front'])document.getElementById(x).classList.toggle('on',id===x)});
+ const setView=()=>{[az,el]=({'3D':[-.99,.31],Plan:[-Math.PI/2,Math.PI/2],Section:[-Math.PI/2,0],Front:[0,0]})[$('drawing').value];zoom=1;update()};
+ $('drawing').onchange=setView;$('dims').onchange=update;
+ sv.onwheel=e=>{e.preventDefault();zoom=Math.min(3,Math.max(.35,zoom*Math.exp(-e.deltaY*.001)));update()};
+ new ResizeObserver(update).observe(sv);
  on('fit',()=>zoom=1);on('minus',()=>zoom=Math.max(.35,zoom/1.22));on('plus',()=>zoom=Math.min(3,zoom*1.22));on('explode',()=>document.getElementById('explode').classList.toggle('on',cut=!cut));
  sv.onpointerdown=e=>{from=[e.clientX,e.clientY,az,el,e.target.dataset.id];drag=false;sv.setPointerCapture(e.pointerId)};
- sv.onpointermove=e=>{if(!from)return;let [x,y,a,b]=from;if(Math.abs(e.clientX-x)+Math.abs(e.clientY-y)>4)drag=true;if(drag){az=a+(e.clientX-x)*.01;el=Math.min(1.3,Math.max(-1.3,b+(e.clientY-y)*.01));update()}};
+ sv.onpointermove=e=>{if(!from)return;let [x,y,a,b]=from;if(Math.abs(e.clientX-x)+Math.abs(e.clientY-y)>4)drag=true;if(drag){$('drawing').value='3D';az=a+(e.clientX-x)*.01;el=Math.min(1.3,Math.max(-1.3,b+(e.clientY-y)*.01));update()}};
  sv.onpointerup=()=>{let id=from?.[4];from=null;if(id&&!drag)select(id)};sv.onpointercancel=()=>from=null;
 }
 return {init,draw}})();
